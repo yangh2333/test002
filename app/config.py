@@ -21,6 +21,7 @@ DEFAULTS = {
         "base_url": "https://api.deepseek.com/v1",
         "api_key": "",
         "model": "deepseek-chat",
+        "wire_api": "chat",
         "temperature": 0.3,
         "window_chars": 6000,
         "concurrency": 2,
@@ -37,12 +38,18 @@ ASR_PRESETS = [
 ]
 
 LLM_PRESETS = [
-    {"name": "DeepSeek", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat"},
+    {"name": "DeepSeek", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat",
+     "wire_api": "chat"},
     {"name": "通义千问 DashScope", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-     "model": "qwen-plus"},
-    {"name": "Kimi Moonshot", "base_url": "https://api.moonshot.cn/v1", "model": "moonshot-v1-32k"},
-    {"name": "智谱 GLM", "base_url": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-4-plus"},
-    {"name": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini"},
+     "model": "qwen-plus", "wire_api": "chat"},
+    {"name": "Kimi Moonshot", "base_url": "https://api.moonshot.cn/v1", "model": "moonshot-v1-32k",
+     "wire_api": "chat"},
+    {"name": "智谱 GLM", "base_url": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-4-plus",
+     "wire_api": "chat"},
+    {"name": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini",
+     "wire_api": "chat"},
+    {"name": "Codex 网关（Responses）", "base_url": "",
+     "model": "gpt-5-codex", "wire_api": "responses"},
     {"name": "自定义", "base_url": "", "model": ""},
 ]
 

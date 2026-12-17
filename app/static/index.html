@@ -292,6 +292,13 @@
           </div>
         </div>
         <div class="field">
+          <label for="llmWire">接口协议</label>
+          <select id="llmWire">
+            <option value="chat">Chat Completions（/chat/completions，大多数服务）</option>
+            <option value="responses">Responses（/responses，Codex 网关 / 新版模型）</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="llmKey">API Key <span class="key-state" id="llmKeyState"></span></label>
           <div class="key-row">
             <input id="llmKey" type="password" placeholder="sk-..." autocomplete="off">
@@ -312,7 +319,7 @@
             <input id="llmConcurrency" type="number" min="1" max="4" step="1">
           </div>
         </div>
-        <p class="form-hint">长录音会先按「分段字数」切段提炼要点，再汇总成完整纪要，避免超出模型上下文。</p>
+        <p class="form-hint">长录音会先按「分段字数」切段提炼要点，再汇总成完整纪要，避免超出模型上下文。接入 Codex 网关时，模型形如 gpt-5-codex，协议选「Responses」。</p>
       </div>
 
       <div class="settings-foot">

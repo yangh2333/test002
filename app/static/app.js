@@ -438,7 +438,9 @@ async function refreshJobs() {
 /* ---------------- 设置 ---------------- */
 function fillPresetSelect(sel, presets, current) {
   sel.innerHTML = presets.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
-  const match = presets.find(p => p.base_url === current.base_url && p.model === current.model);
+  const wire = current.wire_api || 'chat';
+  const match = presets.find(p => p.base_url === current.base_url && p.model === current.model
+    && (!p.wire_api || p.wire_api === wire));
   sel.value = match ? match.name : (presets[presets.length - 1] || {}).name;
 }
 
@@ -459,6 +461,7 @@ function loadConfigIntoForm() {
 
   $('#llmBase').value = llm.base_url || '';
   $('#llmModel').value = llm.model || '';
+  $('#llmWire').value = llm.wire_api || 'chat';
   $('#llmTemp').value = llm.temperature != null ? llm.temperature : 0.3;
   $('#llmWindow').value = llm.window_chars || 6000;
   $('#llmConcurrency').value = llm.concurrency || 2;
@@ -467,14 +470,18 @@ function loadConfigIntoForm() {
   $('#llmKeyState').textContent = llm.has_key ? '已保存' : '未设置';
 }
 
-function bindPreset(selId, baseId, modelId) {
+function bindPreset(selId, baseId, modelId, wireId) {
   $('#' + selId).addEventListener('change', () => {
     const preset = state.presets[selId === 'asrPreset' ? 'asr' : 'llm']
       .find(p => p.name === $('#' + selId).value);
-    if (preset && preset.base_url) {
+    if (!preset) return;
+    if (preset.base_url) {
       $('#' + baseId).value = preset.base_url;
       $('#' + modelId).value = preset.model;
+    } else if (preset.model) {
+      $('#' + modelId).value = preset.model;
     }
+    if (wireId && preset.wire_api) $('#' + wireId).value = preset.wire_api;
   });
 }
 
@@ -490,6 +497,7 @@ async function saveConfig(silent) {
     llm: {
       base_url: $('#llmBase').value.trim(),
       model: $('#llmModel').value.trim(),
+      wire_api: $('#llmWire').value,
       temperature: Number($('#llmTemp').value) || 0.3,
       window_chars: Number($('#llmWindow').value) || 6000,
       concurrency: Number($('#llmConcurrency').value) || 2,
@@ -798,7 +806,7 @@ function bindEvents() {
   }));
 
   bindPreset('asrPreset', 'asrBase', 'asrModel');
-  bindPreset('llmPreset', 'llmBase', 'llmModel');
+  bindPreset('llmPreset', 'llmBase', 'llmModel', 'llmWire');
 
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', e => e.preventDefault());

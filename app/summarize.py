@@ -111,20 +111,62 @@ def _err_text(resp: httpx.Response) -> str:
         return (resp.text or "")[:300]
 
 
+def _responses_payload(model: str, messages: List[dict], max_tokens: int) -> dict:
+    """把 Chat Completions 的 messages 转成 Responses API 的入参。"""
+    system_parts = [m.get("content") or "" for m in messages if m.get("role") == "system"]
+    items = [
+        {"role": m.get("role") or "user",
+         "content": [{"type": "input_text", "text": m.get("content") or ""}]}
+        for m in messages if m.get("role") != "system"
+    ]
+    payload = {
+        "model": model,
+        "input": items,
+        "max_output_tokens": max_tokens,
+        "store": False,
+    }
+    if system_parts:
+        payload["instructions"] = "\n\n".join(p for p in system_parts if p)
+    return payload
+
+
+def _parse_responses(data: dict) -> str:
+    text = data.get("output_text")
+    if isinstance(text, str) and text.strip():
+        return text.strip()
+    parts: List[str] = []
+    for item in data.get("output") or []:
+        if not isinstance(item, dict) or item.get("type") not in (None, "message"):
+            continue
+        for block in item.get("content") or []:
+            if not isinstance(block, dict):
+                continue
+            block_type = block.get("type") or "output_text"
+            if block_type in ("output_text", "text") and isinstance(block.get("text"), str):
+                parts.append(block["text"])
+    return "".join(parts).strip()
+
+
 def chat(cfg: dict, messages: List[dict], max_tokens: Optional[int] = None) -> str:
     base_url = str(cfg.get("base_url") or "").rstrip("/")
     api_key = str(cfg.get("api_key") or "")
     model = str(cfg.get("model") or "")
+    wire_api = str(cfg.get("wire_api") or "chat").lower()
     if not api_key:
         raise LLMError("尚未配置大模型 API Key，请先到「设置」中填写")
-    payload = {
-        "model": model,
-        "messages": messages,
-        "temperature": float(cfg.get("temperature") or 0.3),
-        "stream": False,
-    }
-    payload["max_tokens"] = int(max_tokens or cfg.get("max_tokens") or 4000)
-    url = f"{base_url}/chat/completions"
+    limit = int(max_tokens or cfg.get("max_tokens") or 4000)
+    if wire_api == "responses":
+        payload = _responses_payload(model, messages, limit)
+        url = f"{base_url}/responses"
+    else:
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": float(cfg.get("temperature") or 0.3),
+            "stream": False,
+            "max_tokens": limit,
+        }
+        url = f"{base_url}/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     timeout = httpx.Timeout(connect=20.0, read=900.0, write=60.0, pool=30.0)
 
@@ -140,6 +182,11 @@ def chat(cfg: dict, messages: List[dict], max_tokens: Optional[int] = None) -> s
             if resp.status_code in (401, 403):
                 raise LLMError("大模型 API Key 无效或无权限，请在「设置」中检查")
             if resp.status_code == 404:
+                if wire_api == "responses":
+                    raise LLMError(
+                        "网关不支持 /responses 接口。Codex 网关需要用「Responses」协议；"
+                        "若该地址只支持 /chat/completions，请在设置里把协议改成 Chat Completions"
+                    )
                 raise LLMError("大模型接口地址不存在，请检查 Base URL（应类似 https://api.xxx.com/v1）")
             if resp.status_code == 429 or resp.status_code >= 500:
                 last = f"大模型服务繁忙（{resp.status_code}），正在重试"
@@ -148,10 +195,13 @@ def chat(cfg: dict, messages: List[dict], max_tokens: Optional[int] = None) -> s
             else:
                 try:
                     data = resp.json()
-                    msg = data["choices"][0]["message"]
-                    content = msg.get("content") or msg.get("reasoning_content") or ""
+                    if wire_api == "responses":
+                        content = _parse_responses(data)
+                    else:
+                        msg = data["choices"][0]["message"]
+                        content = msg.get("content") or msg.get("reasoning_content") or ""
                 except Exception:
-                    raise LLMError("大模型返回格式异常，请确认模型名称是否支持对话接口")
+                    raise LLMError("大模型返回格式异常，请确认模型名称与接口协议是否匹配")
                 content = _strip_fence(str(content))
                 if not content:
                     last = "大模型返回内容为空，正在重试"

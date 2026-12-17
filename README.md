@@ -43,12 +43,22 @@ python run.py
 | 纪要生成 | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
 | 纪要生成 | 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
 | 纪要生成 | Kimi | `https://api.moonshot.cn/v1` | `moonshot-v1-32k` |
+| 纪要生成 | Codex / 中转网关 | 网关地址（一般以 `/v1` 结尾） | `gpt-5-codex`（协议选 Responses） |
 
 说明：
 
 - 只填写 Key 不会明文显示，保存在本机配置文件中；界面里「清除」可删除已保存的 Key
 - 语音识别必须支持 `POST {Base URL}/audio/transcriptions`（multipart 上传，返回 `text` 或 `segments`）。阿里云智能语音、讯飞等非 OpenAI 兼容协议的服务不能直接使用，需要经过兼容层转发
-- 大模型需支持 `POST {Base URL}/chat/completions`
+- 大模型有「接口协议」开关：
+  - **Chat Completions**（默认）：请求 `POST {Base URL}/chat/completions`，适用 DeepSeek、通义、Kimi、OpenAI 等
+  - **Responses**：请求 `POST {Base URL}/responses`，适用 Codex 网关、只暴露 Responses 的新版模型
+
+## 接入 Codex 网关
+
+1. 「设置 → 大模型」：协议选 **Responses**，Base URL 填 Codex 网关（例如 `https://api.xxx.com/v1`），模型填 `gpt-5-codex` 或网关上实际可用的 ID，填 Key 后「测试连接」
+2. 预设里选「Codex 网关（Responses）」会帮你切好协议和模型名，只需补上自己的 Base URL 与 Key
+3. 若测试报 404：说明该地址没有 `/responses`，要么换成支持 Responses 的地址，要么把协议改回 Chat Completions（前提是网关支持 `/chat/completions`）
+4. 同一套 Key 也可以给 Codex CLI 用，CLI 配置见 `codex-setup/` 目录
 
 ## 处理 2 小时录音时会发生什么
 
