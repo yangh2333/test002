@@ -1,0 +1,57 @@
+# ============================================================
+# Codex CLI 配置：接入第三方 / 自建 OpenAI 兼容网关
+# 放置位置：
+#   Windows:  C:\Users\<你的用户名>\.codex\config.toml
+#   macOS/Linux: ~/.codex/config.toml
+# 如设置过 CODEX_HOME，则放在 %CODEX_HOME%\config.toml
+# ============================================================
+
+# 默认使用的模型：填你的网关里真实存在的模型 ID
+model = "gpt-5-codex"
+
+# 默认使用的提供方，对应下面的 [model_providers.gateway]
+model_provider = "gateway"
+
+# 推理强度：minimal / low / medium / high / xhigh（网关不支持时可删掉）
+model_reasoning_effort = "medium"
+
+# 网关模型的上下文窗口与最大输出（不确定时删掉这两行，Codex 用内置默认值）
+model_context_window = 200000
+model_max_output_tokens = 32000
+
+# 审批与沙箱：改文件/跑命令前先问你，只允许写当前工作区
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+# ---------------- 自定义提供方 ----------------
+[model_providers.gateway]
+# 界面上显示的名字，随便起
+name = "My Gateway"
+
+# 网关地址：一般以 /v1 结尾，例如 https://api.example.com/v1
+# Azure 则是 https://<资源名>.openai.azure.com/openai（配合 query_params）
+base_url = "https://api.example.com/v1"
+
+# API Key 从哪个环境变量读取（不要把 Key 直接写在这里）
+env_key = "CODEX_GATEWAY_API_KEY"
+
+# 协议：目前只支持 Responses API，默认即 "responses"
+# 如果你的网关只支持 /v1/chat/completions，需要先用 LiteLLM 之类做协议转换
+wire_api = "responses"
+
+# 网络重试与流式空闲超时
+request_max_retries = 4
+stream_max_retries = 5
+stream_idle_timeout_ms = 300000
+
+# 需要额外请求头时打开（例如某些中转要求 X-Api-Version）
+# http_headers = { "X-Custom-Header" = "value" }
+# 需要从环境变量注入请求头时用这个
+# env_http_headers = { "X-Org" = "CODEX_ORG_ID" }
+# Azure 这类用 query 参数带版本号的场景
+# query_params = { api-version = "2025-04-01-preview" }
+
+# ---------------- Windows 原生沙箱 ----------------
+# 仅 Windows 生效；没有管理员权限时可改成 "unelevated"
+[windows]
+sandbox = "elevated"
