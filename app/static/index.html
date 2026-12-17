@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>录音纪要助手</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%233b5bfd'/%3E%3Cg fill='%23fff'%3E%3Crect x='8' y='12' width='3' height='8' rx='1.5'/%3E%3Crect x='14.5' y='8' width='3' height='16' rx='1.5'/%3E%3Crect x='21' y='11' width='3' height='10' rx='1.5'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="currentColor"/>
+          <g fill="#fff">
+            <rect x="8" y="12" width="3" height="8" rx="1.5"/>
+            <rect x="14.5" y="8" width="3" height="16" rx="1.5"/>
+            <rect x="21" y="11" width="3" height="10" rx="1.5"/>
+          </g>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">录音纪要</div>
+        <div class="brand-sub">转写 · 汇总</div>
+      </div>
+    </div>
+
+    <button class="btn primary block" id="btnNew">
+      <span class="plus">+</span> 新建转写任务
+    </button>
+
+    <div class="side-title">任务记录 <span class="count" id="jobCount">0</span></div>
+    <div class="job-list" id="jobList"></div>
+
+    <div class="side-foot">
+      <button class="link-btn" id="btnSettings">设置</button>
+      <span class="ver" id="verLabel"></span>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <!-- 空状态 -->
+    <section class="view" id="viewEmpty">
+      <div class="welcome">
+        <div class="welcome-badge">本地运行 · 数据不出本机</div>
+        <h1>把长录音变成可执行的纪要</h1>
+        <p>支持 2 小时以上的录音与视频：自动切分上传、逐段转写、按时间戳汇总成分议题、带待办的会议纪要。</p>
+        <div class="welcome-actions">
+          <button class="btn primary" id="btnEmptyNew">开始第一个任务</button>
+          <button class="btn ghost" id="btnEmptySettings">配置 API</button>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-no">1</div>
+            <div><b>配置接口</b><span>填写语音识别与大模型的 Base URL、API Key（支持任意 OpenAI 兼容服务）</span></div>
+          </div>
+          <div class="step">
+            <div class="step-no">2</div>
+            <div><b>导入录音</b><span>拖入文件或直接选择本机路径，2 小时音频约切分为 12 片并发上传</span></div>
+          </div>
+          <div class="step">
+            <div class="step-no">3</div>
+            <div><b>得到纪要</b><span>转写文本可编辑校对，再一键生成结构化纪要并导出 Markdown / TXT / SRT</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 新建任务 -->
+    <section class="view hidden" id="viewNew">
+      <div class="page-head">
+        <h1>新建转写任务</h1>
+        <p class="sub">支持 mp3 / wav / m4a / aac / flac / ogg / mp4 / mkv 等格式，自动提取音轨。</p>
+      </div>
+
+      <div class="card drop" id="dropzone">
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </div>
+        <div class="drop-title">把录音或视频拖到这里</div>
+        <div class="drop-sub">或者</div>
+        <div class="drop-actions">
+          <button class="btn" id="btnPickLocal">选择本机文件</button>
+          <button class="btn ghost" id="btnPickUpload">从浏览器上传</button>
+        </div>
+        <input type="file" id="fileInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.wma,.amr,.mp4,.mkv,.mov,.avi,.webm" hidden>
+        <div class="drop-hint">大文件（例如 2 小时 WAV 超过 1GB）建议用「选择本机文件」：程序直接读取，不经过浏览器上传</div>
+      </div>
+
+      <div class="card chosen" id="chosenCard" hidden>
+        <div class="chosen-icon">♪</div>
+        <div class="chosen-info">
+          <div class="chosen-name" id="chosenName"></div>
+          <div class="chosen-meta" id="chosenMeta"></div>
+        </div>
+        <button class="link-btn danger" id="btnClearChosen">移除</button>
+      </div>
+
+      <div class="card form">
+        <div class="field">
+          <label for="inputPath">文件路径</label>
+          <input id="inputPath" type="text" placeholder="也可以直接粘贴完整路径，例如 D:\会议\1120-周会.mp3" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="inputTitle">任务名称</label>
+          <input id="inputTitle" type="text" placeholder="默认使用文件名" autocomplete="off">
+        </div>
+        <div class="grid3">
+          <div class="field">
+            <label for="inputLang">识别语言</label>
+            <select id="inputLang">
+              <option value="zh">中文</option>
+              <option value="auto">自动检测</option>
+              <option value="en">英文</option>
+              <option value="ja">日文</option>
+              <option value="ko">韩文</option>
+              <option value="yue">粤语</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inputChunk">分片时长</label>
+            <select id="inputChunk">
+              <option value="600" selected>10 分钟（推荐）</option>
+              <option value="300">5 分钟</option>
+              <option value="900">15 分钟</option>
+              <option value="1200">20 分钟</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>&nbsp;</label>
+            <button class="btn primary block" id="btnStart">开始转写</button>
+          </div>
+        </div>
+        <div class="upload" id="uploadWrap" hidden>
+          <div class="bar"><i id="uploadBar"></i></div>
+          <span id="uploadText">准备上传…</span>
+        </div>
+        <p class="form-hint">转写与纪要生成会在后台进行，可随时离开本页查看进度；失败后重试会自动跳过已完成的音频分片。</p>
+      </div>
+    </section>
+
+    <!-- 任务详情 -->
+    <section class="view hidden" id="viewJob">
+      <div class="page-head job-head">
+        <div class="job-head-main">
+          <h1 id="jobTitle">—</h1>
+          <div class="meta" id="jobMeta"></div>
+        </div>
+        <div class="actions">
+          <details class="menu" id="exportMenu">
+            <summary class="btn">导出</summary>
+            <div class="menu-body">
+              <button data-export="md">纪要（Markdown）</button>
+              <button data-export="txt">转写文本（TXT）</button>
+              <button data-export="srt">字幕（SRT）</button>
+            </div>
+          </details>
+          <button class="btn" id="btnRetry" hidden>重试</button>
+          <button class="btn" id="btnCancel" hidden>取消</button>
+          <button class="btn ghost danger-text" id="btnDelete">删除</button>
+        </div>
+      </div>
+
+      <div class="card status-card">
+        <div class="status-row">
+          <span class="badge" id="statusBadge">排队中</span>
+          <span class="stage" id="stageText"></span>
+          <span class="pct" id="pctText">0%</span>
+        </div>
+        <div class="bar big"><i id="progressBar"></i></div>
+        <div class="status-foot">
+          <span id="chunkText"></span>
+          <span id="elapsedText"></span>
+        </div>
+        <div class="alert error" id="jobError" hidden></div>
+        <div class="alert warn" id="jobWarn" hidden></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="summary">会议纪要</button>
+        <button class="tab" data-tab="transcript">转写文本</button>
+      </div>
+
+      <section class="pane" id="paneSummary">
+        <div class="pane-toolbar">
+          <span class="hint" id="summaryHint"></span>
+          <div class="toolbar-actions">
+            <button class="btn small" id="btnSummary">生成纪要</button>
+            <button class="btn small ghost" id="btnCopySummary">复制</button>
+          </div>
+        </div>
+        <div class="markdown" id="summaryBody"></div>
+      </section>
+
+      <section class="pane hidden" id="paneTranscript">
+        <div class="pane-toolbar">
+          <span class="hint" id="transcriptStats"></span>
+          <div class="toolbar-actions">
+            <label class="switch"><input type="checkbox" id="chkTs" checked> 时间戳</label>
+            <button class="btn small ghost" id="btnEdit">编辑</button>
+            <button class="btn small ghost" id="btnCopyText">复制全文</button>
+          </div>
+        </div>
+        <div class="transcript" id="transcriptBody"></div>
+        <div id="transcriptEdit" hidden>
+          <textarea id="editArea" spellcheck="false"></textarea>
+          <div class="edit-actions">
+            <button class="btn primary small" id="btnSaveText">保存文本</button>
+            <button class="btn small ghost" id="btnCancelEdit">取消</button>
+            <span class="hint">保存后可用修改后的文本重新生成纪要</span>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 设置 -->
+    <section class="view hidden" id="viewSettings">
+      <div class="page-head">
+        <h1>设置</h1>
+        <p class="sub">两个接口都使用 OpenAI 兼容协议（OpenAI / 硅基流动 / DeepSeek / 通义千问 / Kimi / 智谱 等均可）。配置保存在本机。</p>
+      </div>
+
+      <div class="card form">
+        <div class="card-title">
+          <h2>语音识别（转写）</h2>
+          <button class="link-btn" data-test="asr">测试连接</button>
+        </div>
+        <div class="field">
+          <label for="asrPreset">服务预设</label>
+          <select id="asrPreset"></select>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="asrBase">Base URL</label>
+            <input id="asrBase" type="text" placeholder="https://api.siliconflow.cn/v1" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="asrModel">模型</label>
+            <input id="asrModel" type="text" placeholder="FunAudioLLM/SenseVoiceSmall" autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <label for="asrKey">API Key <span class="key-state" id="asrKeyState"></span></label>
+          <div class="key-row">
+            <input id="asrKey" type="password" placeholder="sk-..." autocomplete="off">
+            <button class="btn small ghost" id="asrKeyClear">清除</button>
+          </div>
+        </div>
+        <div class="grid3">
+          <div class="field">
+            <label for="asrLang">默认语言</label>
+            <select id="asrLang">
+              <option value="zh">中文</option>
+              <option value="auto">自动检测</option>
+              <option value="en">英文</option>
+              <option value="ja">日文</option>
+              <option value="ko">韩文</option>
+              <option value="yue">粤语</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="asrConcurrency">并发分片数</label>
+            <input id="asrConcurrency" type="number" min="1" max="6" step="1">
+          </div>
+          <div class="field">
+            <label for="asrChunk">默认分片时长（秒）</label>
+            <input id="asrChunk" type="number" min="120" max="1800" step="60">
+          </div>
+        </div>
+        <p class="form-hint">推荐每片 600 秒：2 小时录音约 12 片，单文件通常小于 5MB。并发过高可能触发服务限流。</p>
+      </div>
+
+      <div class="card form">
+        <div class="card-title">
+          <h2>大模型（纪要生成）</h2>
+          <button class="link-btn" data-test="llm">测试连接</button>
+        </div>
+        <div class="field">
+          <label for="llmPreset">服务预设</label>
+          <select id="llmPreset"></select>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="llmBase">Base URL</label>
+            <input id="llmBase" type="text" placeholder="https://api.deepseek.com/v1" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="llmModel">模型</label>
+            <input id="llmModel" type="text" placeholder="deepseek-chat" autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <label for="llmKey">API Key <span class="key-state" id="llmKeyState"></span></label>
+          <div class="key-row">
+            <input id="llmKey" type="password" placeholder="sk-..." autocomplete="off">
+            <button class="btn small ghost" id="llmKeyClear">清除</button>
+          </div>
+        </div>
+        <div class="grid3">
+          <div class="field">
+            <label for="llmTemp">温度</label>
+            <input id="llmTemp" type="number" min="0" max="1" step="0.1">
+          </div>
+          <div class="field">
+            <label for="llmWindow">分段字数</label>
+            <input id="llmWindow" type="number" min="2000" max="20000" step="500">
+          </div>
+          <div class="field">
+            <label for="llmConcurrency">并发段数</label>
+            <input id="llmConcurrency" type="number" min="1" max="4" step="1">
+          </div>
+        </div>
+        <p class="form-hint">长录音会先按「分段字数」切段提炼要点，再汇总成完整纪要，避免超出模型上下文。</p>
+      </div>
+
+      <div class="settings-foot">
+        <button class="btn primary" id="btnSaveConfig">保存设置</button>
+        <button class="btn ghost" id="btnOpenData">打开数据目录</button>
+        <button class="btn ghost danger-text" id="btnQuit">退出程序</button>
+        <span class="hint" id="dataDirText"></span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
